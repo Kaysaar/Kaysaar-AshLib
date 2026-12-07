@@ -15,6 +15,7 @@ import com.fs.starfarer.api.util.IntervalUtil;
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.Pair;
 import com.fs.starfarer.campaign.CampaignState;
+import com.fs.starfarer.title.TitleScreenState;
 import com.fs.state.AppDriver;
 import org.lwjgl.input.Keyboard;
 
@@ -266,6 +267,7 @@ public class PopUpUI implements CustomUIPanelPlugin {
 
     protected static class ProductionUtil {
         public static UIPanelAPI getCoreUI() {
+            if (AppDriver.getInstance().getCurrentState() instanceof TitleScreenState title) return title.getScreenPanel();
             CampaignUIAPI campaignUI = Global.getSector().getCampaignUI();
             Object dialog = campaignUI.getCurrentInteractionDialog();
 
@@ -398,8 +400,12 @@ public class PopUpUI implements CustomUIPanelPlugin {
     }
 
     public void init(CustomPanelAPI panelAPI, float x, float y, boolean isDialog) {
+        init(ProductionUtil.getCoreUI(), panelAPI, x, y, isDialog);
+    }
+
+    public void init(UIPanelAPI parent, CustomPanelAPI panelAPI, float x, float y, boolean isDialog) {
         panelToInfluence = panelAPI;
-        parentUIPanel = ProductionUtil.getCoreUI();
+        parentUIPanel = parent;
 
         if (ReflectionUtilis.hasMethodOfName("getFader", this.panelToInfluence)) {
             this.fader = (Fader) ReflectionUtilis.invokeMethod("getFader", this.panelToInfluence);
@@ -435,37 +441,7 @@ public class PopUpUI implements CustomUIPanelPlugin {
     }
 
     public void initForDialog(CustomPanelAPI panelAPI, float x, float y, boolean isDialog) {
-        panelToInfluence = panelAPI;
-        parentUIPanel = ProductionUtil.getCoreUIForDialog();
-
-        if (ReflectionUtilis.hasMethodOfName("getFader", this.panelToInfluence)) {
-            this.fader = (Fader) ReflectionUtilis.invokeMethod("getFader", this.panelToInfluence);
-        }
-
-        goalSizeX = panelAPI.getPosition().getWidth();
-        goalSizeY = panelAPI.getPosition().getHeight();
-
-        panelToInfluence.getPosition().setSize(16, 16);
-        this.isDialog = isDialog;
-
-        this.x = x;
-        this.y = y;
-
-        // ===== FIX: same conversion =====
-        initYUi = parentUIPanel.getPosition().getHeight() - y;
-
-        parentUIPanel.addComponent(panelToInfluence).inTL(x, initYUi * 2f);
-        parentUIPanel.bringComponentToTop(panelToInfluence);
-
-        rendererBorder.setPanel(panelToInfluence);
-
-        if (fader != null) fader.setBrightness(0.1f);
-
-        didOnceOne = false;
-        didOnceTwo = false;
-        reachedMaxHeight = false;
-        pressedConfirmCancel = false;
-        frames = 0f;
+        init(ProductionUtil.getCoreUIForDialog(), panelAPI, x, y, isDialog);
     }
 
     /**
@@ -486,8 +462,7 @@ public class PopUpUI implements CustomUIPanelPlugin {
             TiledTextureRenderer renderer = new TiledTextureRenderer(panelBackground.getTextureId());
 
             if (isDialog) {
-                // Parent core UI is safer than screen height for UI scaling
-                UIPanelAPI core = ProductionUtil.getCoreUI();
+                UIPanelAPI core = parentUIPanel;
                 if (core != null) {
                     blackBackground.setSize(core.getPosition().getWidth(), core.getPosition().getHeight());
                     blackBackground.setColor(Color.black);

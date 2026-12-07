@@ -5,7 +5,8 @@ import com.fs.starfarer.api.campaign.PlanetAPI;
 import com.fs.starfarer.api.campaign.SectorEntityToken;
 import com.fs.starfarer.combat.CombatViewport;
 import com.fs.starfarer.combat.entities.terrain.Planet;
-import data.kaysaar.aotd.vok.campaign.econ.conditions.NidavelirComplex;
+import data.kaysaar.aotd.vok.campaign.econ.megastructures.impl.scripts.NidavelirMegastructure;
+import data.kaysaar.aotd.vok.campaign.econ.megastructures.models.BaseMegastructureScript;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.util.vector.Vector2f;
 
@@ -45,13 +46,11 @@ public class PlanetRenderResizableComponent extends MapEntityComponent {
                 atmoAngle, alpha, tilt, scale, color);
 
         // Preserve the overlay behavior for external callers of the static helper.
-        if (token != null
-                && Global.getSettings().getModManager().isModEnabled("aotd_vok")
-                && token.getMarket() != null
-                && token.getMarket().hasCondition("aotd_nidavelir_complex")) {
+        String shipyardType = getShipyardType(token);
+        if (shipyardType != null) {
             renderPlanet(
                     null,
-                    NidavelirComplex.getComplexCondition(token.getMarket()).getShipyardVisual().type,
+                    shipyardType,
                     point,
                     size + 35f,
                     facing - 90f,
@@ -90,6 +89,14 @@ public class PlanetRenderResizableComponent extends MapEntityComponent {
         viewport.setAlphaMult(alpha);
         renderer.renderSphere(viewport);
         renderer.renderStarGlow(viewport);
+    }
+
+    private static String getShipyardType(SectorEntityToken token) {
+        if (token == null || !Global.getSettings().getModManager().isModEnabled("aotd_vok") || token.getMarket() == null
+                || !token.getMarket().hasCondition("aotd_nidavelir_complex")) return null;
+        if (BaseMegastructureScript.getInstanceOfScriptFromEntityIfPresent(token.getMarket().getPrimaryEntity(), "aotd_nidavelir")
+                instanceof NidavelirMegastructure shipyard && shipyard.getVisual() != null) return shipyard.getVisual().type;
+        return null;
     }
 
     public PlanetRenderResizableComponent(float size, String type, boolean isStar) {
@@ -138,11 +145,8 @@ public class PlanetRenderResizableComponent extends MapEntityComponent {
                 alphaMult, planet.getSpec().getTilt(), scale, null);
 
         // Draw the shipyard exactly once, reusing a separate cached renderer.
-        if (Global.getSettings().getModManager().isModEnabled("aotd_vok")
-                && planet.getMarket() != null
-                && planet.getMarket().hasCondition("aotd_nidavelir_complex")) {
-            String shipyardType = NidavelirComplex.getComplexCondition(planet.getMarket())
-                    .getShipyardVisual().type;
+        String shipyardType = getShipyardType(planet);
+        if (shipyardType != null) {
             float shipyardSize = originalSize + 35f;
             Planet shipyardRenderer = getCachedRenderer(shipyardType, shipyardSize, cx, cy, true);
             renderExistingPlanet(shipyardRenderer, shipyardRenderer.getLocation(), shipyardSize,

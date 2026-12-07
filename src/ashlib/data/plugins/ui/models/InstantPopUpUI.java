@@ -289,25 +289,7 @@ public class InstantPopUpUI implements CustomUIPanelPlugin {
 
     private static class ProductionUtil {
         public static UIPanelAPI getCoreUI() {
-            CampaignUIAPI campaignUI;
-            campaignUI = Global.getSector().getCampaignUI();
-            Object dialog = campaignUI.getCurrentInteractionDialog();
-            if(AppDriver.getInstance().getCurrentState() instanceof CampaignState){
-                dialog = ReflectionUtilis.invokeMethod("getEncounterDialog", AppDriver.getInstance().getCurrentState());
-            }
-
-            CoreUIAPI core;
-            if (dialog == null) {
-                core = (CoreUIAPI) ReflectionUtilis.invokeMethod("getCore",campaignUI);
-            }
-            else {
-                core = (CoreUIAPI) ReflectionUtilis.invokeMethod( "getCoreUI",dialog);
-            }
-            if(core==null&&dialog!=null){
-                return (UIPanelAPI) ReflectionUtilis.invokeMethod("getParent",dialog);
-
-            }
-            return core == null ? null : (UIPanelAPI) core;
+            return PopUpUI.ProductionUtil.getCoreUI();
         }
         public static UIPanelAPI getCoreUIForDialog() {
             CampaignUIAPI campaignUI;

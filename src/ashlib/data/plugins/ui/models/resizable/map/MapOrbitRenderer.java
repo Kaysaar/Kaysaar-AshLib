@@ -2,12 +2,14 @@ package ashlib.data.plugins.ui.models.resizable.map;
 
 import ashlib.data.plugins.ui.models.resizable.ResizableComponent;
 import com.fs.starfarer.api.Global;
+import com.fs.starfarer.api.campaign.PlanetAPI;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.util.vector.Vector2f;
 
 import java.awt.*;
 
 public class MapOrbitRenderer extends ResizableComponent {
+     public PlanetAPI orbitingPlanet;
      public float radius;                 // world-space radius of the orbit
      public Vector2f center = new Vector2f(0f, 0f); // world-space center
      public Color color = new Color(120, 160, 200, 180);

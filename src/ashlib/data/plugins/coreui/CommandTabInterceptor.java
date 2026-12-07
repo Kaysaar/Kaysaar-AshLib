@@ -31,9 +31,6 @@ public class CommandTabInterceptor implements CoreUITabListener, PlayerColonizat
               CommandTabMemoryManager.getInstance().setLastCheckedTab("income");
             }
         }
-        if(param instanceof MarketAPI){
-            CommandTabMemoryManager.getInstance().setLastCheckedTab("colonies");
-        }
         if(param instanceof CommandCustomData data){
             CommandTabMemoryManager.getInstance().setLastCheckedTab(data.getCommandId());
             if(data.getSubTabId()!=null){

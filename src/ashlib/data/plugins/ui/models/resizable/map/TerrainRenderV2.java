@@ -3,6 +3,7 @@
     import ashlib.data.plugins.ui.models.resizable.ResizableComponent;
     import com.fs.starfarer.api.Global;
     import com.fs.starfarer.api.campaign.CampaignTerrainAPI;
+    import com.fs.starfarer.api.graphics.SpriteAPI;
     import com.fs.starfarer.api.ui.PositionAPI;
     import org.lwjgl.opengl.GL11;
     import org.lwjgl.util.vector.Vector2f;
@@ -12,9 +13,12 @@
     public class TerrainRenderV2 extends MapEntityComponent {
         private Color color = new Color(129, 122, 99, 255); // default, can be set from ring.getColor()
         private  final MapZoomableComponent zoom;
+        private final SpriteAPI mapIcon;
         public TerrainRenderV2(CampaignTerrainAPI ring,MapZoomableComponent zoom) {
             super(ring);
             this.zoom = zoom;
+            String icon = ring.getPlugin().hasMapIcon() ? ring.getPlugin().getIconSpriteName() : null;
+            mapIcon = icon == null || icon.isEmpty() ? null : Global.getSettings().getSprite(icon);
             this.componentPanel = Global.getSettings().createCustom(1, 1, this);
 
         }
@@ -51,6 +55,14 @@
             GL11.glTranslatef(componentPanel.getPosition().getCenterX(), componentPanel.getPosition().getCenterY(), 0f);
             // draw whole terrain in UI
             terrain.getPlugin().renderOnMap(factor, alphaMult);
+            if (mapIcon != null) {
+                mapIcon.setAlphaMult(alphaMult);
+                float size = Math.max(8f, Math.min(20f, terrain.getRadius() * 1.5f * factor));
+                float scale = size / Math.max(1f, Math.max(mapIcon.getWidth(), mapIcon.getHeight()));
+                GL11.glTranslatef(wx * factor, wy * factor, 0f);
+                GL11.glScalef(scale, scale, 1f);
+                mapIcon.renderAtCenter(0f, 0f);
+            }
 
             GL11.glPopMatrix();
         }

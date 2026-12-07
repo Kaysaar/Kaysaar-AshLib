@@ -14,6 +14,7 @@ import com.fs.starfarer.api.impl.campaign.SupplyCacheEntityPlugin;
 import com.fs.starfarer.api.impl.campaign.ids.Entities;
 import com.fs.starfarer.api.impl.campaign.ids.Factions;
 import com.fs.starfarer.api.impl.campaign.ids.Tags;
+import com.fs.starfarer.api.impl.campaign.ids.Terrain;
 import com.fs.starfarer.api.input.InputEventAPI;
 import com.fs.starfarer.api.ui.CustomPanelAPI;
 import com.fs.starfarer.api.ui.PositionAPI;
@@ -104,18 +105,7 @@ public class MapMainComponent implements ExtendedUIPanelPlugin {
         addWorldAnchors();
         addGrid();
 
-        if (system != null) {
-            if (!Misc.getMinSystemSurveyLevel(system).equals(MarketAPI.SurveyLevel.NONE)) {
-                addOrbits(system);
-                addTerrains(system);
-                addJumpPoints(system);
-            }
-            if (!Misc.getMinSystemSurveyLevel(system).equals(MarketAPI.SurveyLevel.NONE)) {
-                addAsteroids(system);
-                addCustomEntities(system);
-            }
-            addPlanets(system);
-        }
+        if (system != null) addSystemObjects(system);
 
         addPointerAndFollower();
 
@@ -128,6 +118,17 @@ public class MapMainComponent implements ExtendedUIPanelPlugin {
         mapZoom.centerOnWorld(WORLD_X, WORLD_X);
 
         afterBuild();
+    }
+
+    protected final void addSystemObjects(StarSystemAPI system) {
+        if (!Misc.getMinSystemSurveyLevel(system).equals(MarketAPI.SurveyLevel.NONE)) {
+            addOrbits(system);
+            addTerrains(system);
+            addJumpPoints(system);
+            addAsteroids(system);
+            addCustomEntities(system);
+        }
+        addPlanets(system);
     }
 
     // --- Anchors + grid ---
@@ -167,6 +168,7 @@ public class MapMainComponent implements ExtendedUIPanelPlugin {
                     MapOrbitRenderer rendererOrb = new MapOrbitRenderer(
                             Misc.getDistance(planet.getLocation(), orbit.getFocus().getLocation())
                     );
+                    rendererOrb.orbitingPlanet = planet;
                     Vector2f newLocation = translateCoordinatesToUI(orbit.getFocus().getLocation());
                     mapZoom.addComponent(rendererOrb, newLocation.x, newLocation.y);
                     rendererOrb.scale = mapZoom.currScale;
@@ -207,21 +209,22 @@ public class MapMainComponent implements ExtendedUIPanelPlugin {
                 addTooltipTo(comp, new MapTooltipComponent() {
                     @Override
                     public void createTooltip(TooltipMakerAPI tooltip, boolean expanded, Object tooltipParam) {
-                        if (token.getMarket() != null && token.getMarket().getFaction() != null && !token.getFaction().getId().equals(Factions.NEUTRAL)) {
-                            boolean isMilitary = Misc.isMilitary(token.getMarket());
-                            String name = token.getMarket().getName() + " - " + token.getMarket().getFaction().getDisplayName();
+                        MarketAPI market = planet.getMarket();
+                        if (market != null && market.getFaction() != null && !token.getFaction().getId().equals(Factions.NEUTRAL)) {
+                            boolean isMilitary = Misc.isMilitary(market);
+                            String name = market.getName() + " - " + market.getFaction().getDisplayName();
                             if (isMilitary) {
                                 name += " (military)";
                             }
-                            name += " (size " + token.getMarket().getSize() + ")";
-                            tooltip.addPara(name, token.getMarket().getFaction().getBaseUIColor(), 2f);
+                            name += " (size " + market.getSize() + ")";
+                            tooltip.addPara(name, market.getFaction().getBaseUIColor(), 2f);
                             tooltip.addPara(planet.getTypeNameWithWorld(), planet.getSpec().getIconColor(), 2f);
 
                         } else {
                             tooltip.addPara(planet.getName() + ", " + planet.getTypeNameWithWorldLowerCase(),
                                     planet.getSpec().getIconColor(), 2f);
-                            if (!planet.isStar() && !planet.isBlackHole()) {
-                                tooltip.addPara(AshMisc.getSurveyString(planet.getMarket().getSurveyLevel()), 2f);
+                            if (market != null && !planet.isStar() && !planet.isBlackHole()) {
+                                tooltip.addPara(AshMisc.getSurveyString(market.getSurveyLevel()), 2f);
                             }
 
                         }
@@ -251,6 +254,15 @@ public class MapMainComponent implements ExtendedUIPanelPlugin {
 
         for (SectorEntityToken token : system.getAllEntities()) {
             if (token instanceof CampaignTerrainAPI terrain) {
+                if (Terrain.DEBRIS_FIELD.equals(terrain.getPlugin().getTerrainId()) && terrain.getPlugin().hasMapIcon()) {
+                    String icon = terrain.getPlugin().getIconSpriteName();
+                    if (icon != null && !icon.isEmpty()) {
+                        StableLocationComponent marker = new StableLocationComponent(terrain);
+                        marker.sprite = Global.getSettings().getSprite(icon);
+                        addLocationMarker(marker, terrain.getPlugin().getTerrainName());
+                        continue;
+                    }
+                }
                 TerrainRenderV2 renderer = new TerrainRenderV2(terrain, mapZoom);
                 // tiled terrain manages its own internal positioning; bind to world center
                 mapZoom.addComponent(renderer, WORLD_X, WORLD_X);
@@ -258,6 +270,18 @@ public class MapMainComponent implements ExtendedUIPanelPlugin {
         }
 
         afterAddTerrains();
+    }
+
+    private void addLocationMarker(StableLocationComponent comp, String name) {
+        comp.scale = mapZoom.currScale;
+        addTooltipTo(comp, new MapTooltipComponent() {
+            @Override
+            public void createTooltip(TooltipMakerAPI tooltip, boolean expanded, Object tooltipParam) {
+                tooltip.addPara(name, 2f);
+            }
+        }, TooltipMakerAPI.TooltipLocation.RIGHT, false);
+        Vector2f ui = translateCoordinatesToUI(comp.getToken().getLocation());
+        mapZoom.addComponent(comp, ui.x - (JumpPointRenderer.size / 2), ui.y - (JumpPointRenderer.size / 2));
     }
 
     private void addCustomEntities(StarSystemAPI system) {
@@ -323,16 +347,7 @@ public class MapMainComponent implements ExtendedUIPanelPlugin {
             }
 
             if (token.getCustomEntitySpec().getId().equals(Entities.STABLE_LOCATION)) {
-                StableLocationComponent comp = new StableLocationComponent(token);
-                comp.scale = mapZoom.currScale;
-                addTooltipTo(comp, new MapTooltipComponent() {
-                    @Override
-                    public void createTooltip(TooltipMakerAPI tooltip, boolean expanded, Object tooltipParam) {
-                        tooltip.addPara("Stable Location", 2f);
-                    }
-                }, TooltipMakerAPI.TooltipLocation.RIGHT, false);
-                Vector2f ui = translateCoordinatesToUI(token.getLocation());
-                mapZoom.addComponent(comp, ui.x - (JumpPointRenderer.size / 2), ui.y - (JumpPointRenderer.size / 2));
+                addLocationMarker(new StableLocationComponent(token), "Stable Location");
                 continue;
             }
 
@@ -630,8 +645,8 @@ public class MapMainComponent implements ExtendedUIPanelPlugin {
      * World (0,0 center) -> UI (0,0 top-left).
      */
     public Vector2f translateCoordinatesToUI(Vector2f worldLocation) {
-        float uiX = worldLocation.x + WORLD_X;   // shift X so -27000 → 0, +27000 → 54000
-        float uiY = WORLD_X - worldLocation.y;   // invert Y so +27000 → 0 (top), -27000 → 54000 (bottom)
+        float uiX = worldLocation.x + WORLD_X;   // shift X so -27000 â†’ 0, +27000 â†’ 54000
+        float uiY = WORLD_X - worldLocation.y;   // invert Y so +27000 â†’ 0 (top), -27000 â†’ 54000 (bottom)
         return new Vector2f(uiX, uiY);
     }
 

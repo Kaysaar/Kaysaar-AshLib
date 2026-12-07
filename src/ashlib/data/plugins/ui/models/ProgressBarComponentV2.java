@@ -20,7 +20,6 @@ public class ProgressBarComponentV2 implements ExtendedUIPanelPlugin {
     Color barBrackets,barColor;
     boolean haveMovedToAnotherSegment = true;
     public int currentSection;
-    boolean passFirst = true;
     float progress;
     public int sections;
     private final transient BaseEventIntel influencer;
@@ -33,13 +32,11 @@ public class ProgressBarComponentV2 implements ExtendedUIPanelPlugin {
     boolean sliderMode = false;
     int minSection;
     String barText;
-    TrapezoidButtonDetector detector = new TrapezoidButtonDetector();
     public void setProgress(float progress) {
         this.progress = progress;
         createUI();
     }
     boolean pressingMouse = false;
-    boolean detectedOnceInPerimiters = false;
     public void setBarBrackets(Color barBrackets) {
         this.barBrackets = barBrackets;
     }
@@ -308,89 +305,36 @@ public class ProgressBarComponentV2 implements ExtendedUIPanelPlugin {
 
     @Override
     public void processInput(List<InputEventAPI> events) {
-        if(sliderMode){
-            float affectedWidth = progressBar.getPosition().getWidth()-7;
-            float sectionWidth = (affectedWidth/(sections+1));
-            float mouseX = Global.getSettings().getMouseX();
-            float mouseY = Global.getSettings().getMouseY();
-
-            for (InputEventAPI event : events) {
-                float topY = progressBar.getPosition().getY()+progressBar.getPosition().getHeight();
-                float bottomY = progressBar.getPosition().getY();
-                if(event.isConsumed())continue;
-                if(!mainPanel.getPosition().containsEvent(event)){
-                    if(event.isMouseMoveEvent()){
-                        pressingMouse = false;
-                    }
-                    continue;
-                }
-                if(event.isLMBDownEvent())pressingMouse = true;
-                if(event.isLMBUpEvent()){
-                    pressingMouse = false;
-                    detectedOnceInPerimiters = false;
-                }
-                if(pressingMouse){
-                    float prevX = (progressBar.getPosition().getX()+sectionWidth+10);
-                    if(detectedOnceInPerimiters){
-                        topY = Global.getSettings().getScreenHeight();
-                        bottomY = 0;
-                    }
-                    for (int i = minSection; i <= sections; i++) {
-                        float currSection = sectionWidth*i;
-                        if(detector.determineIfHoversOverButton(prevX,topY,currSection,topY,prevX,bottomY,currSection,bottomY,mouseX,mouseY)){
-                            detectedOnceInPerimiters = true;
-                            currentSection = i;
-                            createUI();
-                            haveMovedToAnotherSegment = true;
-                            break;
-                        }
-                        prevX += sectionWidth;
-                    }
-
-                }
-                if(event.getEventValue()== Keyboard.KEY_LEFT){
-                    if(!passFirst){
-                        currentSection--;
-
-                        if(currentSection<=minSection){
-                            currentSection = minSection;
-                       ;
-                        }
-                        createUI();
-                        haveMovedToAnotherSegment = true;
-                        passFirst = true;
-                    }
-                    else{
-                        passFirst = false;
-                    }
-
-                }
-                if(event.getEventValue()== Keyboard.KEY_RIGHT){
-                    if(!passFirst){
-                        currentSection++;
-
-                        if(currentSection >= sections){
-                            currentSection = sections;
-
-                        }
-                        haveMovedToAnotherSegment = true;
-                        passFirst = true;
-                        createUI();
-                    }
-                    else{
-                        passFirst = false;
-                    }
-
-
-                }
-                if(progressBar.getPosition().containsEvent(event)){
-                    event.consume();
-                }
-
-
+        if (!sliderMode) return;
+        for (InputEventAPI event : events) {
+            if (event.isConsumed()) {
+                if (event.isLMBUpEvent()) pressingMouse = false;
+                continue;
             }
-        }
+            boolean inside = mainPanel.getPosition().containsEvent(event);
+            if (event.isLMBDownEvent()) pressingMouse = inside;
+            int next = currentSection;
+            if (pressingMouse && (event.isLMBDownEvent() || event.isMouseMoveEvent() || event.isLMBUpEvent())) {
+                if (sections > 0) {
+                    float start = progressBar.getXCoordinateForProgress(0);
+                    float width = progressBar.getXCoordinateForProgress(sections) - start;
+                    if (width > 0f) next = Math.round((event.getX() - start) / width * sections);
+                }
+                if (event.isLMBUpEvent()) pressingMouse = false;
+            } else if (inside && event.isKeyDownEvent()) {
+                if (event.getEventValue() == Keyboard.KEY_LEFT) next--;
+                else if (event.getEventValue() == Keyboard.KEY_RIGHT) next++;
+                else continue;
+            } else continue;
 
+            next = Math.max(minSection, Math.min(sections, next));
+            if (next != currentSection) {
+                currentSection = next;
+                haveMovedToAnotherSegment = true;
+                createUI();
+            }
+            event.consume();
+        }
     }
 
     @Override

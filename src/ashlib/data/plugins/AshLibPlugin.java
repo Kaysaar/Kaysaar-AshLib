@@ -7,7 +7,7 @@ import ashlib.data.plugins.events.AshlibExampleEvent;
 import ashlib.data.plugins.handlers.AICoreSkillPollHandler;
 import ashlib.data.plugins.ui.CustomCampaignFleetViewer;
 import ashlib.data.scripts.AiCoreLevelUpHijacker;
-import ashlib.data.scripts.AshReplaceAISkills;;
+import ashlib.data.scripts.AshReplaceAISkills;
 import ashlib.shmo.api.general.Option;
 import ashlib.shmo.example.ExampleCustomEntities;
 import com.fs.starfarer.api.BaseModPlugin;

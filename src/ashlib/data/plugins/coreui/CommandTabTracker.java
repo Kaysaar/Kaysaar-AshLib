@@ -303,6 +303,7 @@ public class CommandTabTracker implements EveryFrameScript {
 
         public static UIPanelAPI getCurrentTab() {
             UIPanelAPI coreUltimate = getCoreUI();
+            if (coreUltimate == null) return null;
             UIPanelAPI core = (UIPanelAPI) ReflectionUtilis.invokeMethod("getCurrentTab", coreUltimate);
             return core == null ? null : (UIPanelAPI) core;
         }
@@ -342,7 +343,10 @@ public class CommandTabTracker implements EveryFrameScript {
 
     @Override
     public void advance(float amount) {
-        if ((Global.getSector().getCampaignUI().getCurrentCoreTab() == null || Global.getSector().getCampaignUI().getCurrentCoreTab() != CoreUITabId.OUTPOSTS) || sendSignalToOpenCore) {
+        boolean commandOpen = Global.getSector().getCampaignUI().getCurrentCoreTab() == CoreUITabId.OUTPOSTS;
+        UIPanelAPI mainParent = commandOpen && !sendSignalToOpenCore ? ProductionUtil.getCurrentTab() : null;
+        List<UIComponentAPI> children = mainParent == null ? null : ReflectionUtilis.getChildrenCopy(mainParent);
+        if (!commandOpen || sendSignalToOpenCore || initalized && children != null && !children.containsAll(panelMap.keySet())) {
             inserted = false;
             if (panelMap != null) {
                 panelMap.clear();
@@ -375,11 +379,10 @@ public class CommandTabTracker implements EveryFrameScript {
             return;
         }
 
-        UIPanelAPI mainParent = ProductionUtil.getCurrentTab();
-        if (mainParent == null) return;
+        if (children == null) return;
         if (initalized) {
-            if (!hasComponentPresent((UIComponentAPI) panelMap.get(currentTab)) && currentTab != null) {
-                removePanels((ArrayList<UIComponentAPI>) ReflectionUtilis.getChildrenCopy(mainParent), mainParent, null);
+            if (currentTab != null && !children.contains(panelMap.get(currentTab))) {
+                removePanels(children, mainParent, null);
                 if (currentTab.getText().toLowerCase().contains("doctrine & blueprints")) {
                     UIComponentAPI comp = (UIComponentAPI) panelMap.get(currentTab);
                     ReflectionUtilis.invokeMethodWithAutoProjection("createIfNeeded", comp);
@@ -424,29 +427,23 @@ public class CommandTabTracker implements EveryFrameScript {
 
         }
         for (CommandTabListener listener : listeners) {
-            if (tryToGetButtonProd(listener.getNameForTab().toLowerCase()) == null) {
-                if (listener.getButtonToReplace() != null) {
+            boolean needsButton = tryToGetButtonProd(listener.getNameForTab().toLowerCase()) == null;
+            if (listener.getButtonToReplace() != null) {
+                if (needsButton) {
                     if (listener.getButtonToBePlacedNear() == null) {
                         ButtonAPI x = tryToGetButtonProd(listener.getButtonToReplace().toLowerCase());
                         insertButton(x.getPosition().getX(), x.getPosition().getY(), x.getPosition().getHeight(), mainParent, listener.getNameForTab(), listener.getTooltipCreatorForButton(), listener.getWidthOfButton(), listener.getKeyBind(), !listener.shouldButtonBeEnabled());
                         mainParent.removeComponent(x);
-                        vanillaButtonsOriginal.put(listener.getButtonToReplace().toLowerCase(), listener.getNameForTab().toLowerCase());
                     } else {
                         mainParent.removeComponent(tryToGetButtonProd(vanillaButtonsOriginal.get(listener.getButtonToReplace().toLowerCase())));
-                        vanillaButtonsOriginal.put(listener.getButtonToReplace().toLowerCase(), listener.getNameForTab().toLowerCase());
                     }
 
                 }
-                if (listener.getButtonToBePlacedNear() != null) {
-                    String vanilla = vanillaButtonsOriginal.get(listener.getButtonToBePlacedNear());
-                    if (vanilla != null) {
-                        vanilla = vanilla.toLowerCase();
-                    } else {
-                        vanilla = listener.getButtonToBePlacedNear();
-                    }
-                    insertButton(tryToGetButtonProd(vanilla), mainParent, listener.getNameForTab(), listener.getTooltipCreatorForButton(), tryToGetButtonProd(vanillaButtonsOriginal.get("colonies")), listener.getWidthOfButton(), listener.getKeyBind(), !listener.shouldButtonBeEnabled());
-                }
-
+                vanillaButtonsOriginal.put(listener.getButtonToReplace().toLowerCase(), listener.getNameForTab().toLowerCase());
+            }
+            if (needsButton && listener.getButtonToBePlacedNear() != null) {
+                String vanilla = vanillaButtonsOriginal.getOrDefault(listener.getButtonToBePlacedNear(), listener.getButtonToBePlacedNear());
+                insertButton(tryToGetButtonProd(vanilla), mainParent, listener.getNameForTab(), listener.getTooltipCreatorForButton(), tryToGetButtonProd(vanillaButtonsOriginal.get("colonies")), listener.getWidthOfButton(), listener.getKeyBind(), !listener.shouldButtonBeEnabled());
             }
         }
 
@@ -481,29 +478,22 @@ public class CommandTabTracker implements EveryFrameScript {
             }
         }
 
-        if (currentTab == null && CommandTabMemoryManager.getInstance().getLastCheckedTab() == null) {
-            for (ButtonAPI buttonAPI : panelMap.keySet()) {
-                if (buttonAPI.isHighlighted()) {
-                    currentTab = buttonAPI;
-                    CommandTabMemoryManager.getInstance().setLastCheckedTab(currentTab.getText().toLowerCase());
-                    for (CommandTabListener listener : listeners) {
-                        listener.performRefresh(currentTab);
-                    }
-                    break;
-                }
+        String highlightedTab = null;
+        for (ButtonAPI buttonAPI : panelMap.keySet()) {
+            if (buttonAPI != null && buttonAPI.isHighlighted()) {
+                highlightedTab = buttonAPI.getText().toLowerCase();
+                break;
             }
         }
-        if (currentTab == null && CommandTabMemoryManager.getInstance().getLastCheckedTab() != null) {
-            for (ButtonAPI buttonAPI : panelMap.keySet()) {
-                if (buttonAPI.getText().toLowerCase().contains(CommandTabMemoryManager.getInstance().getLastCheckedTab())) {
-                    currentTab = buttonAPI;
-                    for (CommandTabListener listener : listeners) {
-                        listener.performRefresh(currentTab);
-                    }
-                }
-            }
-        }
+        panelMap.keySet().retainAll(ReflectionUtilis.getChildrenCopy(mainParent));
+        String savedTab = CommandTabMemoryManager.getInstance().getLastCheckedTab();
+        currentTab = findTab(vanillaButtonsOriginal.getOrDefault(savedTab, savedTab));
+        if (currentTab == null) currentTab = findTab(vanillaButtonsOriginal.getOrDefault(highlightedTab, highlightedTab));
         if (currentTab != null) {
+            CommandTabMemoryManager.getInstance().setLastCheckedTab(currentTab.getText().toLowerCase());
+            for (CommandTabListener listener : listeners) {
+                listener.performRefresh(currentTab);
+            }
             Object obj = panelMap.get(currentTab);
             if (obj instanceof CustomPanelAPI panelAPI) {
                 if (panelAPI.getPlugin() instanceof CommandUIPlugin plugin) {
@@ -560,6 +550,15 @@ public class CommandTabTracker implements EveryFrameScript {
     private HashMap<ButtonAPI, Object> getPanelMap(UIComponentAPI mainParent) {
         HashMap<ButtonAPI, Object> map = (HashMap<ButtonAPI, Object>) ReflectionUtilis.invokeMethod("getButtonToTab", mainParent);
         return map;
+    }
+
+    private ButtonAPI findTab(String name) {
+        if (name == null) return null;
+        for (ButtonAPI button : panelMap.keySet()) {
+            if (name.equalsIgnoreCase(button.getText())) return button;
+        }
+        ButtonAPI button = tryToGetButtonProd(name);
+        return panelMap.containsKey(button) ? button : null;
     }
 
     private void handleButtonsHighlight() {
@@ -682,7 +681,7 @@ public class CommandTabTracker implements EveryFrameScript {
         return false;
     }
 
-    private static void removePanels(ArrayList<UIComponentAPI> componentAPIS, UIPanelAPI mainParent, UIComponentAPI panelToIgnore) {
+    private static void removePanels(List<UIComponentAPI> componentAPIS, UIPanelAPI mainParent, UIComponentAPI panelToIgnore) {
         for (UIComponentAPI componentAPI : componentAPIS) {
             if (componentAPI instanceof ButtonAPI) continue;
 

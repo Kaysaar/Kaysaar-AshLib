@@ -1,5 +1,5 @@
 {
-    "masterVersionFile":"https://raw.githubusercontent.com/Kaysaar/AshLib/refs/heads/master/ashlib.version",
+    "masterVersionFile":"https://raw.githubusercontent.com/Kaysaar/Kaysaar-AshLib/master/ashlib.version",
     "modName":"Ashlib",
     "directDownloadURL":"https://github.com/Kaysaar/AshLib/releases/latest/download/Ashlib_.zip",
     "modThreadId":30808,
@@ -7,6 +7,6 @@
     {
         "major":2,
         "minor":3,
-        "patch":0
+        "patch":1
      }
 }
